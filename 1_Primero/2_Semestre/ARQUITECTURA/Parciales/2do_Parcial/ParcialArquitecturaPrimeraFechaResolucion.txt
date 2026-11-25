@@ -1,0 +1,111 @@
+
+;Puntaje sugerido:
+; - convención/pasaje 5
+; - EN_RANGO: 10,
+; - GENERAR_EN_RANGO: 25
+; - Programa principal: 5.
+
+.data
+    Cant:      .word 7
+    Vector:    .word -1, 0, 5, 49, 50, 3, 12
+    LIMITE:    .word 49
+    VectorRes: .word 0, 0, 0, 0, 0, 0, 0
+    CANTIDAD:  .word 0
+
+.code
+    ; Inicialización del puntero de pila (Stack Pointer)
+    daddi $sp, $zero, 0x400
+
+    ; Preparación de argumentos para GENERAR_EN_RANGO
+    daddi $a0, $zero, Vector     ; $a0 = dirección base de Vector
+    ld    $a1, Cant($zero)       ; $a1 = cantidad de elementos
+    daddi $a2, $zero, VectorRes  ; $a2 = dirección base de VectorRes
+    ld    $a3, LIMITE($zero)     ; $a3 = valor límite superior
+
+    ; Llamada a la subrutina principal
+    jal   GENERAR_EN_RANGO
+
+    ; Guardar el resultado devuelto en $v0 en la variable CANTIDAD
+    sd    $v0, CANTIDAD($zero)
+    halt
+
+; -------------------------------------------------------------------------
+; Subrutina: GENERAR_EN_RANGO
+; Entradas: 
+;   $a0 = dir. Vector | $a1 = Cant | $a2 = dir. VectorRes | $a3 = LIMITE
+; Salida:
+;   $v0 = cantidad de elementos copiados en VectorRes
+; -------------------------------------------------------------------------
+GENERAR_EN_RANGO:
+    ; Prólogo: reservar espacio en la pila (6 registros * 8 bytes = 48)
+    daddi $sp, $sp, -48
+    sd    $ra, 0($sp)
+    sd    $s0, 8($sp)
+    sd    $s1, 16($sp)
+    sd    $s2, 24($sp)
+    sd    $s3, 32($sp)
+    sd    $s4, 40($sp)
+
+    ; Respaldar parámetros en registros $s para no perderlos al llamar a EN_RANGO
+    dadd  $s0, $a0, $zero        ; $s0 = puntero actual en Vector
+    dadd  $s1, $a1, $zero        ; $s1 = contador de elementos restantes
+    dadd  $s2, $a2, $zero        ; $s2 = puntero actual en VectorRes
+    dadd  $s3, $a3, $zero        ; $s3 = LIMITE
+    dadd  $s4, $zero, $zero      ; $s4 = contador de elementos válidos copiados
+
+LOOP_GEN:
+    beqz  $s1, FIN_GEN           ; Si no quedan elementos por procesar, terminar
+
+    ld    $a0, 0($s0)            ; Cargar elemento actual de Vector en $a0
+    dadd  $a1, $s3, $zero        ; Cargar LIMITE en $a1
+    jal   EN_RANGO               ; Invocar a EN_RANGO($a0, $a1)
+
+    beqz  $v0, SIGUIENTE         ; Si $v0 == 0 (fuera de rango), saltar la copia
+
+    ; Si está en rango ($v0 == 1):
+    ld    $t0, 0($s0)            ; Recuperar el valor original
+    sd    $t0, 0($s2)            ; Guardarlo en VectorRes
+    daddi $s2, $s2, 8            ; Avanzar puntero de VectorRes (8 bytes por .word)
+    daddi $s4, $s4, 1            ; Incrementar cantidad de copiados
+
+SIGUIENTE:
+    daddi $s0, $s0, 8            ; Avanzar puntero de Vector (8 bytes)
+    daddi $s1, $s1, -1           ; Decrementar elementos restantes
+    j     LOOP_GEN
+
+FIN_GEN:
+    dadd  $v0, $s4, $zero        ; Colocar total de copiados en $v0
+
+    ; Epílogo: restaurar registros desde la pila y liberar espacio
+    ld    $ra, 0($sp)
+    ld    $s0, 8($sp)
+    ld    $s1, 16($sp)
+    ld    $s2, 24($sp)
+    ld    $s3, 32($sp)
+    ld    $s4, 40($sp)
+    daddi $sp, $sp, 48
+    jr    $ra
+
+; -------------------------------------------------------------------------
+; Subrutina: EN_RANGO
+; Entradas:
+;   $a0 = número a evaluar | $a1 = límite superior
+; Salida:
+;   $v0 = 1 si 0 <= $a0 <= $a1, sino 0
+; -------------------------------------------------------------------------
+EN_RANGO:
+    dadd  $v0, $zero, $zero      ; Asumir inicialmente que NO está en rango ($v0 = 0)
+
+    ; 1. Verificar límite inferior: ¿$a0 < 0?
+    slti  $t0, $a0, 0            ; $t0 = 1 si $a0 < 0, sino 0
+    bnez  $t0, FIN_RANGO         ; Si es menor a 0, salir devolviendo 0
+
+    ; 2. Verificar límite superior: ¿$a1 < $a0? (equivale a $a0 > $a1)
+    slt   $t0, $a1, $a0          ; $t0 = 1 si $a1 < $a0, sino 0
+    bnez  $t0, FIN_RANGO         ; Si supera el límite, salir devolviendo 0
+
+    ; Si pasó ambas pruebas, está en [0, LIMITE]
+    daddi $v0, $zero, 1          ; Devolver 1
+
+FIN_RANGO:
+    jr    $ra
