@@ -1,5 +1,5 @@
 # UNLP Informatica 👨‍💻
-*Last updated: 09-09-26*
+*Last updated: 25-11-26*
 
 Este repositorio está dedicado a mi paso por la carrera de _Licenciatura en Informática_ en la Universidad Nacional de La Plata (UNLP). Adjuntaré una recopilación de notas, materiales de estudio, prácticas y demás relacionados con los diferentes cursos y materias de la carrera.
 
